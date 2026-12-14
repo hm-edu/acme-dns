@@ -127,8 +127,16 @@ func (d *DNSServer) handleRequest(_ context.Context, w dns.ResponseWriter, r *dn
 		log.WithFields(log.Fields{"error": err.Error()}).Debug("Could not unpack DNS message")
 		return
 	}
-	m := new(dns.Msg)
-	dnsutil.SetReply(m, r)
+	m := dnsutil.SetReply(&dns.Msg{
+		MsgHeader: dns.MsgHeader{
+			ID:               r.ID,
+			Opcode:           r.Opcode,
+			RecursionDesired: r.RecursionDesired,
+			CheckingDisabled: r.CheckingDisabled,
+			Security:         r.Security,
+		},
+		Question: r.Question,
+	})
 
 	// r.UDPSize is only set when the request carried an EDNS0 OPT record.
 	hasEDNS := r.UDPSize > 0
