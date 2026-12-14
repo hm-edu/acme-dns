@@ -188,15 +188,23 @@ func TestEDNSA(t *testing.T) {
 	msg.ID = dns.ID()
 	msg.UDPSize = 512
 	msg.Security = true
+	msg.RecursionDesired = true
+	msg.CheckingDisabled = true
 	in, err := dns.Exchange(context.Background(), msg, "udp", "127.0.0.1:15353")
 	if err != nil {
 		t.Fatalf("Error querying the server [%v]", err)
 	}
+	if in.ID != msg.ID || !in.Response || !in.RecursionDesired || !in.CheckingDisabled || !in.Security {
+		t.Errorf("Response did not preserve query ID and flags: %v", in)
+	}
+	if len(in.Question) != 1 || in.Question[0].Header().Name != "auth.example.org." {
+		t.Errorf("Response did not preserve the question: %v", in.Question)
+	}
 	if in.Rcode != dns.RcodeSuccess {
 		t.Errorf("Received error from the server [%s]", dnsutil.RcodeToString(in.Rcode))
 	}
-	if in.UDPSize == 0 {
-		t.Errorf("Should have got OPT back")
+	if in.UDPSize != ednsUDPSize {
+		t.Errorf("Expected EDNS UDP size %d, got %d", ednsUDPSize, in.UDPSize)
 	}
 }
 
@@ -211,6 +219,9 @@ func TestEDNSBADVERS(t *testing.T) {
 	}
 	if in.Rcode != dns.RcodeBadVers {
 		t.Errorf("Received unexpected rcode from the server [%s]", dnsutil.RcodeToString(in.Rcode))
+	}
+	if in.Version != 0 || in.UDPSize != ednsUDPSize {
+		t.Errorf("Expected EDNS version 0 and UDP size %d, got version %d and size %d", ednsUDPSize, in.Version, in.UDPSize)
 	}
 }
 
